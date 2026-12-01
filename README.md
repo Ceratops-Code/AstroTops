@@ -155,7 +155,7 @@ Normal lifecycle gates consume the current shared records rather than tracked
 reports from an older release.
 
 SDLC repository gates use `--no-record` to keep tracked acceptance records
-unchanged during CI and promotion. Explicit recorded runs still own those
+unchanged during local promotion and builds. Explicit recorded runs still own those
 records for artifact qualification. Both modes retain actual outcomes in the
 shared Ceratops store under the Git common directory at
 `ceratops/results/repository-checks/<worktree-id>/check_results.json`.
