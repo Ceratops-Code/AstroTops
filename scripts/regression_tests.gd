@@ -1167,8 +1167,10 @@ func _test_board_ui() -> void:
 	main._input(accept)
 	_assert_equal("BOBO-UI/focused-button-does-not-launch-mission", main.state, main.GameState.MENU)
 	viewport.push_input(accept)
-	accept.pressed = false
-	viewport.push_input(accept)
+	# Godot queues input events; the release must not mutate the queued press.
+	var accept_release := InputEventKey.new()
+	accept_release.keycode = KEY_ENTER
+	viewport.push_input(accept_release)
 	await _wait_frames(2)
 	_assert_equal("BOBO-UI/test-button-opens-preview", main.state, main.GameState.BOARD_TEST)
 	var before: Vector2 = main.ship.position
