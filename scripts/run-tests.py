@@ -956,9 +956,10 @@ def deployment_lifecycle_payload(temporary_root: pathlib.Path) -> dict[str, obje
             child = Mock(side_effect=[outcome])
             with patch("subprocess.run", child):
                 try:
-                    run_group(fake_repo, repaired, {"id": "scratch-contract", "mode": "headless"},
-                              "probe", {}, {}, temporary_root / "group-evidence", f"probe-{repeat}", None,
-                              temporary_root)
+                    group_result = run_group(fake_repo, repaired, {"id": "scratch-contract", "mode": "headless"},
+                                             "probe", {}, {}, fake_repo / ".test-results" / "evidence" / "scratch-probe",
+                                             f"probe-{repeat}", None, temporary_root)
+                    check(f"group-result-{label}-{repeat}", "passed", group_result["outcome"])
                 except KeyboardInterrupt:
                     if label != "interrupted":
                         raise
