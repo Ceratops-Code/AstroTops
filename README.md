@@ -125,7 +125,8 @@ uv run --project scripts --locked scripts/run-tests.py --no-record --temporary-r
 ```
 
 `scripts/run-tests.py --prepare-godot` performs only the editor preflight.
-`scripts/run-tests.py --validate-android-build --temporary-root "$taskTemporaryRoot"` checks `JAVA_HOME` or `java` on
+`scripts/run-tests.py --validate-android-build` also requires
+`--temporary-root "$taskTemporaryRoot"`. It checks `JAVA_HOME` or `java` on
 `PATH`, checks `ANDROID_HOME` or `ANDROID_SDK_ROOT`, parses and exports the
 project, and runs Gradle lint.
 Editor and Android-template downloads use pinned official sizes and SHA-256
