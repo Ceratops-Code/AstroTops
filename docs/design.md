@@ -299,9 +299,13 @@ an administrator-owned entry that the invoking user cannot later rotate or
 remove. The ignored project `android` directory is created only when absent;
 valid matching content is reused, while unexpected existing content is
 preserved and blocks export.
-The same helper owns the fixed validation-only APK under
-`build/artifacts/android/.validation`; it replaces that file at validation
-start and deletes it at the end, including failure paths. The package build owns
+The same helper owns the disposable build-check APK in a unique
+`astrotops-android-*` child of the caller's `--temporary-root` task directory.
+It removes that child at the end, including failure and Python-interruption
+paths. Grouped tests similarly own unique `astrotops-*` children there.
+The caller preserves unrelated contents and retires the outer task directory
+after its workers stop, including abandoned children after a forced process
+termination. The package build owns
 the separate retained `build/artifacts/android/AstroTops.apk`.
 
 ### 8.2 APIs and integrations

@@ -3,7 +3,7 @@
 
 ``godot_toolchain`` owns the pinned editor and Android-template lifecycle.
 The feature inventory owns group coverage and source-file ownership. Each test
-group runs in an isolated temporary directory; rendered tests use a real Godot
+group runs in an isolated child of the caller's --temporary-root; rendered tests use a real Godot
 OpenGL window (under Xvfb on Linux). The runner atomically updates the affected
 group, preserves only still-applicable passing groups, recalculates the overall
 result, and leaves compact assertion differences in both the console and
@@ -29,7 +29,7 @@ import time
 import zipfile
 from datetime import UTC, datetime
 from functools import partial
-from unittest.mock import Mock, patch
+from unittest.mock import DEFAULT, Mock, patch
 from uuid import uuid4
 
 _SCRIPT_DIRECTORY = pathlib.Path(__file__).resolve().parent
@@ -864,6 +864,7 @@ def deployment_lifecycle_payload(temporary_root: pathlib.Path) -> dict[str, obje
     validate_android_build(
         fake_repo,
         repaired,
+        temporary_root=temporary_root,
         run=fake_godot_run,
         template_provider=lambda: repaired_android_source,
         environ=fake_android_environment,
@@ -902,6 +903,7 @@ def deployment_lifecycle_payload(temporary_root: pathlib.Path) -> dict[str, obje
         validate_android_build(
             fake_repo,
             repaired,
+            temporary_root=temporary_root,
             run=fake_godot_run,
             template_provider=lambda: repaired_android_source,
             environ={"ANDROID_HOME": str(fake_android_sdk), "PATH": ""},
@@ -916,6 +918,55 @@ def deployment_lifecycle_payload(temporary_root: pathlib.Path) -> dict[str, obje
         True,
         missing_jdk_rejected and len(operation_calls) == calls_before_missing_jdk,
     )
+
+    sentinel = temporary_root / "caller-owned.txt"
+    sentinel.write_text("preserve", encoding="utf-8")
+    for boundary, outcomes in (
+        ("before-parse", [KeyboardInterrupt()]),
+        ("after-parse", [DEFAULT, KeyboardInterrupt()]),
+        ("after-export", [DEFAULT, DEFAULT, KeyboardInterrupt()]),
+    ):
+        for repeat in range(2):
+            try:
+                validate_android_build(fake_repo, repaired, temporary_root=temporary_root,
+                                       run=Mock(wraps=fake_godot_run, side_effect=outcomes),
+                                       template_provider=Mock(return_value=repaired_android_source),
+                                       environ=fake_android_environment, board_builder=Mock())
+            except KeyboardInterrupt:
+                pass
+            else:
+                raise AssertionError(f"Android interruption {boundary} was ignored")
+            check(f"android-scratch-{boundary}-{repeat}", [], list(temporary_root.glob("astrotops-android-*")))
+            check(f"android-caller-preserved-{boundary}-{repeat}", "preserve", sentinel.read_text(encoding="utf-8"))
+    for candidate in (None, fake_repo, fake_repo / "absent"):
+        request = argparse.Namespace(repo_root=fake_repo, prepare_godot=False, validate_project=False,
+                                     validate_android_build=False, export_debug=None, temporary_root=candidate)
+        with contextlib.redirect_stderr(io.StringIO()):
+            try:
+                execute_test_request(request, argparse.ArgumentParser(), [], None)
+            except SystemExit as error:
+                check("runner-rejects-invalid-task-root", 2, error.code)
+            else:
+                raise AssertionError("invalid task root reached gameplay execution")
+    payload = {"group": "scratch-contract", "status": "passed", "assertions": 1,
+               "failures": [], "observations": [], "evidence": []}
+    for label, outcome in (("success", subprocess.CompletedProcess([], 0, GODOT_RESULT_PREFIX + json.dumps(payload), "")),
+                           ("interrupted", KeyboardInterrupt())):
+        for repeat in range(2):
+            child = Mock(side_effect=[outcome])
+            with patch("subprocess.run", child):
+                try:
+                    run_group(fake_repo, repaired, {"id": "scratch-contract", "mode": "headless"},
+                              "probe", {}, {}, temporary_root / "group-evidence", f"probe-{repeat}", None,
+                              temporary_root)
+                except KeyboardInterrupt:
+                    if label != "interrupted":
+                        raise
+            command = child.call_args.args[0]
+            allocated = pathlib.Path(command[command.index("--temp-root") + 1])
+            check(f"group-scratch-parent-{label}-{repeat}", str(temporary_root), str(allocated.parent))
+            check(f"group-scratch-cleaned-{label}-{repeat}", False, allocated.exists())
+            check(f"group-caller-preserved-{label}-{repeat}", "preserve", sentinel.read_text(encoding="utf-8"))
 
     checks_before_reuse = (current_result_lifecycle_checks(temporary_root)
                           + shared_result_protocol_checks(temporary_root)
@@ -1253,10 +1304,11 @@ def run_python_group(
     run_id: str,
     artifact: dict[str, object] | None,
     started: float,
+    temporary_root: pathlib.Path,
 ) -> dict[str, object]:
     """Run one in-process infrastructure group with isolated test data."""
 
-    with tempfile.TemporaryDirectory(prefix=f"astrotops-{group_id}-") as temporary:
+    with tempfile.TemporaryDirectory(prefix=f"astrotops-{group_id}-", dir=temporary_root) as temporary:
         if group_id == "delivery-lifecycle":
             payload = deployment_lifecycle_payload(pathlib.Path(temporary))
         elif group_id == "board-module":
@@ -1338,6 +1390,7 @@ def run_group(
     evidence_root: pathlib.Path,
     run_id: str,
     artifact: dict[str, object] | None,
+    temporary_root: pathlib.Path,
 ) -> dict[str, object]:
     """Run one isolated group and preserve its exact observable outcome."""
 
@@ -1356,8 +1409,9 @@ def run_group(
             run_id,
             artifact,
             started,
+            temporary_root,
         )
-    with tempfile.TemporaryDirectory(prefix=f"astrotops-{group_id}-") as temporary:
+    with tempfile.TemporaryDirectory(prefix=f"astrotops-{group_id}-", dir=temporary_root) as temporary:
         command: list[str] = []
         if mode == "rendered" and sys.platform.startswith("linux"):
             xvfb = shutil.which("xvfb-run")
@@ -1604,6 +1658,8 @@ def main() -> int:
         "--repo-root", type=pathlib.Path, default=_SCRIPT_DIRECTORY.parent
     )
     parser.add_argument("--scope", choices=("repository",), default="repository")
+    parser.add_argument("--temporary-root", type=pathlib.Path,
+                        help="Existing caller-owned task directory for disposable test/build-check files.")
     parser.add_argument("--group", action="append", default=[])
     parser.add_argument("--fresh", action="store_true")
     parser.add_argument("--godot", type=pathlib.Path)
@@ -1663,6 +1719,21 @@ def execute_test_request(args: argparse.Namespace, parser: argparse.ArgumentPars
         or args.validate_android_build
         or args.export_debug is not None
     )
+    temporary_root = None
+    if args.validate_android_build or not lifecycle_mode:
+        if args.temporary_root is None:
+            parser.error("--temporary-root is required for tests and Android build checks")
+        try:
+            supplied_root = args.temporary_root.expanduser()
+            if supplied_root.is_symlink() or supplied_root.is_junction():
+                parser.error(f"temporary-root must not be a link: {supplied_root}")
+            temporary_root = supplied_root.resolve(strict=True)
+            if not temporary_root.is_dir():
+                parser.error(f"temporary-root must be an existing directory: {temporary_root}")
+            if temporary_root.is_relative_to(repo_root) or repo_root.is_relative_to(temporary_root):
+                parser.error("temporary-root must be outside the repository and must not contain it")
+        except OSError as error:
+            parser.error(f"cannot use temporary-root {args.temporary_root}: {error}")
     if lifecycle_mode:
         if (
             args.group
@@ -1677,7 +1748,8 @@ def execute_test_request(args: argparse.Namespace, parser: argparse.ArgumentPars
         try:
             godot = resolve_godot(args.godot)
             if args.validate_android_build:
-                validate_android_build(repo_root, godot)
+                assert temporary_root is not None
+                validate_android_build(repo_root, godot, temporary_root=temporary_root)
             elif args.validate_project:
                 validate_godot_project(repo_root, godot)
             elif args.export_debug is not None:
@@ -1690,6 +1762,7 @@ def execute_test_request(args: argparse.Namespace, parser: argparse.ArgumentPars
         print("OK")
         return 0
 
+    assert temporary_root is not None
     try:
         inventory, groups = load_inventory(repo_root)
         group_ids = [str(item["id"]) for item in groups]
@@ -1768,6 +1841,7 @@ def execute_test_request(args: argparse.Namespace, parser: argparse.ArgumentPars
                 evidence_root,
                 run_id,
                 artifact,
+                temporary_root,
             )
             check_inputs = inventory["checkInputs"]
             assert isinstance(check_inputs, list)
