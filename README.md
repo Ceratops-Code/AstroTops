@@ -121,11 +121,12 @@ acceptance map is
 Run missing or affected groups; the helper resolves Godot 4.7.2 first:
 
 ```powershell
-uv run --project scripts --locked scripts/run-tests.py --no-record
+uv run --project scripts --locked scripts/run-tests.py --no-record --temporary-root "$taskTemporaryRoot"
 ```
 
 `scripts/run-tests.py --prepare-godot` performs only the editor preflight.
-`scripts/run-tests.py --validate-android-build` checks `JAVA_HOME` or `java` on
+`scripts/run-tests.py --validate-android-build` also requires
+`--temporary-root "$taskTemporaryRoot"`. It checks `JAVA_HOME` or `java` on
 `PATH`, checks `ANDROID_HOME` or `ANDROID_SDK_ROOT`, parses and exports the
 project, and runs Gradle lint.
 Editor and Android-template downloads use pinned official sizes and SHA-256
@@ -138,6 +139,14 @@ offline Android builds. `--godot` remains the explicit per-run editor override,
 followed by `GODOT_EXECUTABLE` and a matching executable on `PATH`. No
 system-wide installer or persistent `PATH` change is made. An existing invalid
 or customized `android` directory is preserved and reported instead of replaced.
+
+Set `$taskTemporaryRoot` to the existing task directory outside the checkout;
+SDLC supplies it automatically. Each test group owns a unique `astrotops-*`
+child there, and the Android build check owns an `astrotops-android-*` child
+containing its disposable APK. Those children are removed after success,
+failure, or Python interruption. The caller owns unrelated files and removes
+the outer task directory only after its workers stop; that outer cleanup also
+owns abandoned children after a forced worker termination.
 
 The runner first asks Godot to import project assets, so a fresh checkout does
 not require opening the editor before tests.
