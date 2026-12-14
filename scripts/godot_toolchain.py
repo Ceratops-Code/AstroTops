@@ -977,6 +977,7 @@ def validate_android_build(
     repo_root: pathlib.Path,
     godot: pathlib.Path,
     *,
+    temporary_root: pathlib.Path,
     run: Callable[..., subprocess.CompletedProcess[str]] = subprocess.run,
     template_provider: Callable[[], pathlib.Path] = provision_android_source_template,
     environ: Mapping[str, str] | None = None,
@@ -986,7 +987,9 @@ def validate_android_build(
 
     root = repo_root.expanduser().resolve(strict=True)
     environment = _android_build_environment(environ)
-    validation_directory = root / "build" / "artifacts" / "android" / ".validation"
+    # The caller owns the parent; only this uniquely allocated child is ours.
+    temporary_workspace = tempfile.TemporaryDirectory(prefix="astrotops-android-", dir=temporary_root)
+    validation_directory = pathlib.Path(temporary_workspace.name)
     validation_apk = validation_directory / "AstroTops.apk"
     try:
         validate_godot_project(root, godot, run=run)
@@ -1040,6 +1043,4 @@ def validate_android_build(
                 f"Android Gradle lint failed ({completed.returncode}): {detail[-2000:]}"
             )
     finally:
-        validation_apk.unlink(missing_ok=True)
-        if validation_directory.is_dir() and not any(validation_directory.iterdir()):
-            validation_directory.rmdir()
+        temporary_workspace.cleanup()

@@ -264,7 +264,7 @@ repository:
             tools:
               - uv
           steps:
-            - run: [uv, run, --project, scripts, --locked, python, scripts/run-tests.py, --no-record, --scope, repository]
+            - run: [uv, run, --project, scripts, --locked, python, scripts/run-tests.py, --no-record, --scope, repository, --temporary-root, '{temporary_root}']
 deliverables:
   packages:
     astrotops-android-apk:
@@ -350,7 +350,7 @@ deliverables:
                 - android-build
                 - android-lint
               steps:
-                - run: [uv, run, --project, scripts, --locked, scripts/run-tests.py, --validate-android-build]
+                - run: [uv, run, --project, scripts, --locked, scripts/run-tests.py, --validate-android-build, --temporary-root, '{temporary_root}']
             tests:
               requires:
                 tools: []
