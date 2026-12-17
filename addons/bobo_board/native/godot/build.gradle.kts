@@ -10,5 +10,5 @@ android {
 }
 dependencies {
     implementation(project(":board"))
-    compileOnly("org.godotengine:godot:4.7.2.stable")
+    compileOnly("org.godotengine:godot:4.8.0.stable")
 }
