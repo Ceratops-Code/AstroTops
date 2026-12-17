@@ -1,4 +1,4 @@
-version: 5
+version: 6
 kind: ceratops-sdlc
 repository:
   tools:
@@ -47,9 +47,8 @@ repository:
               - git
           validation-tools:
             - repository-contract
-          check-results:
-            result-owner: operation
-            product-inputs:
+          result-reusal:
+            tracked-files:
               - export_presets.cfg
               - docs/feature-acceptance.json
               - .markdownlint.json
@@ -64,26 +63,25 @@ repository:
               - uv.lock
               - .ceratops/results/tests.json
               - .ceratops/results/validation.json
-            check-inputs:
-              - .ceratops/sdlc/sdlc.yml
-              - scripts/pyproject.toml
-              - scripts/check-repository-contract.py
-              - .gitignore
-              - .ceratops/build/README.md
-              - scripts/regression_tests.gd
-              - scripts/result_records.py
-              - scripts/write_check_results.py
-              - scripts/testing/read_check_environment.py
-              - scripts/testing/reuse_test_results.py
-              - scripts/testing/select_test_groups.py
-              - scripts/run-tests.py
-            dependencies:
-              - scripts/uv.lock
-            environment:
+            tracked-setup-files:
+              - ".ceratops/sdlc/sdlc.yml"
+              - "scripts/pyproject.toml"
+              - "scripts/check-repository-contract.py"
+              - ".gitignore"
+              - ".ceratops/build/README.md"
+              - "scripts/regression_tests.gd"
+              - "scripts/result_records.py"
+              - "scripts/write_check_results.py"
+              - "scripts/testing/read_check_environment.py"
+              - "scripts/testing/reuse_test_results.py"
+              - "scripts/testing/select_test_groups.py"
+              - "scripts/run-tests.py"
+              - required: "scripts/uv.lock"
+            tracked-env-variables:
               - UV_OFFLINE
               - UV_PYTHON
               - UV_PYTHON_PREFERENCE
-            tools:
+            tracked-tools:
               - uv
               - python
               - git
@@ -96,17 +94,15 @@ repository:
               - npm
           validation-tools:
             - npm-markdown-lint
-          check-results:
-            result-owner: operation
-            product-inputs:
+          result-reusal:
+            tracked-files:
               - '**/*.md'
-            check-inputs:
-              - .ceratops/sdlc/sdlc.yml
-              - scripts/package.json
-              - scripts/.markdownlint.json
-            dependencies:
-              - scripts/package-lock.json
-            tools:
+            tracked-setup-files:
+              - ".ceratops/sdlc/sdlc.yml"
+              - "scripts/package.json"
+              - "scripts/.markdownlint.json"
+              - required: "scripts/package-lock.json"
+            tracked-tools:
               - node
               - npm
           steps:
@@ -118,24 +114,22 @@ repository:
               - python
           validation-tools:
             - ruff
-          check-results:
-            result-owner: operation
-            product-inputs:
+          result-reusal:
+            tracked-files:
               - '**/*.py'
               - '**/*.pyi'
               - '**/*.ipynb'
-            check-inputs:
-              - .ceratops/sdlc/sdlc.yml
-              - scripts/pyproject.toml
-              - .gitignore
-              - '**/.gitignore'
-            dependencies:
-              - scripts/uv.lock
-            environment:
+            tracked-setup-files:
+              - ".ceratops/sdlc/sdlc.yml"
+              - "scripts/pyproject.toml"
+              - ".gitignore"
+              - "**/.gitignore"
+              - required: "scripts/uv.lock"
+            tracked-env-variables:
               - UV_OFFLINE
               - UV_PYTHON
               - UV_PYTHON_PREFERENCE
-            tools:
+            tracked-tools:
               - uv
               - python
           steps:
@@ -147,25 +141,23 @@ repository:
               - python
           validation-tools:
             - mypy
-          check-results:
-            result-owner: operation
-            product-inputs:
+          result-reusal:
+            tracked-files:
               - '**/*.py'
               - '**/*.pyi'
               - '**/*.ipynb'
-            check-inputs:
-              - .ceratops/sdlc/sdlc.yml
-              - scripts/pyproject.toml
-              - .gitignore
-              - '**/.gitignore'
-            dependencies:
-              - scripts/uv.lock
-            environment:
+            tracked-setup-files:
+              - ".ceratops/sdlc/sdlc.yml"
+              - "scripts/pyproject.toml"
+              - ".gitignore"
+              - "**/.gitignore"
+              - required: "scripts/uv.lock"
+            tracked-env-variables:
               - UV_OFFLINE
               - UV_PYTHON
               - UV_PYTHON_PREFERENCE
               - MYPYPATH
-            tools:
+            tracked-tools:
               - uv
               - python
           steps:
@@ -177,35 +169,34 @@ repository:
               - python
           validation-tools:
             - actionlint
-          check-results:
-            result-owner: operation
-            product-inputs:
+          result-reusal:
+            tracked-files:
               - .github/workflows/*.yml
               - .github/workflows/*.yaml
               - .github/actions/**
-            check-inputs:
-              - .ceratops/sdlc/sdlc.yml
-              - scripts/pyproject.toml
-              - scripts/run-actionlint.py
-              - .github/actionlint.yaml
-              - .github/actionlint.yml
-            dependencies:
-              - scripts/uv.lock
-            environment:
+            tracked-setup-files:
+              - ".ceratops/sdlc/sdlc.yml"
+              - "scripts/pyproject.toml"
+              - "scripts/run-actionlint.py"
+              - ".github/actionlint.yaml"
+              - ".github/actionlint.yml"
+              - required: "scripts/uv.lock"
+            tracked-env-variables:
               - UV_OFFLINE
               - UV_PYTHON
               - UV_PYTHON_PREFERENCE
               - GITHUB_EVENT_NAME
               - GITHUB_EVENT_PATH
               - GITHUB_ACTIONS
-            tools:
+            tracked-tools:
               - uv
               - python
           steps:
             - run: [uv, run, --project, scripts, --locked, python, scripts/run-actionlint.py]
         tests:
-          check-results:
-            product-inputs: &android-product-inputs
+          result-reusal:
+            command-reports-results: true
+            tracked-files: &android-product-inputs
               - project.godot
               - export_presets.cfg
               - main.tscn
@@ -229,22 +220,21 @@ repository:
               - addons/bobo_board/native/godot/build.gradle.kts
               - addons/bobo_board/native/board/src/main/**
               - addons/bobo_board/native/godot/src/main/**
-            check-inputs:
-              - scripts/run-tests.py
-              - scripts/regression_tests.gd
-              - scripts/result_records.py
-              - scripts/write_check_results.py
-              - scripts/testing/read_check_environment.py
-              - scripts/testing/reuse_test_results.py
-              - scripts/testing/select_test_groups.py
-              - docs/result_records.py.tmpl
-              - docs/feature-acceptance.json
-              - .ceratops/sdlc/sdlc.yml
-              - addons/bobo_board/native/board/src/test/**
-            dependencies:
-              - scripts/uv.lock
-              - scripts/package-lock.json
-            environment:
+            tracked-setup-files:
+              - "scripts/run-tests.py"
+              - "scripts/regression_tests.gd"
+              - "scripts/result_records.py"
+              - "scripts/write_check_results.py"
+              - "scripts/testing/read_check_environment.py"
+              - "scripts/testing/reuse_test_results.py"
+              - "scripts/testing/select_test_groups.py"
+              - "docs/result_records.py.tmpl"
+              - "docs/feature-acceptance.json"
+              - ".ceratops/sdlc/sdlc.yml"
+              - "addons/bobo_board/native/board/src/test/**"
+              - required: "scripts/uv.lock"
+              - required: "scripts/package-lock.json"
+            tracked-env-variables:
               - JAVA_HOME
               - ANDROID_HOME
               - ANDROID_SDK_ROOT
@@ -254,7 +244,7 @@ repository:
               - LANG
               - LC_ALL
               - TZ
-            tools:
+            tracked-tools:
               - python
               - git
               - java
@@ -314,19 +304,19 @@ deliverables:
         pre-build-checks:
           check-groups:
             source:
-              check-results:
-                product-inputs: *android-product-inputs
-                check-inputs:
-                  - scripts/run-tests.py
-                  - scripts/result_records.py
-                  - scripts/write_check_results.py
-                  - scripts/testing/read_check_environment.py
-                  - scripts/testing/reuse_test_results.py
-                  - scripts/testing/select_test_groups.py
-                  - .ceratops/sdlc/sdlc.yml
-                dependencies:
-                  - scripts/uv.lock
-                environment:
+              result-reusal:
+                command-reports-results: true
+                tracked-files: *android-product-inputs
+                tracked-setup-files:
+                  - "scripts/run-tests.py"
+                  - "scripts/result_records.py"
+                  - "scripts/write_check_results.py"
+                  - "scripts/testing/read_check_environment.py"
+                  - "scripts/testing/reuse_test_results.py"
+                  - "scripts/testing/select_test_groups.py"
+                  - ".ceratops/sdlc/sdlc.yml"
+                  - required: "scripts/uv.lock"
+                tracked-env-variables:
                   - JAVA_HOME
                   - ANDROID_HOME
                   - ANDROID_SDK_ROOT
@@ -335,7 +325,7 @@ deliverables:
                   - GODOT_EXECUTABLE
                   - ASTROTOPS_TOOL_CACHE
                   - ASTROTOPS_ANDROID_SOURCE_TEMPLATE
-                tools:
+                tracked-tools:
                   - python
                   - git
                   - java
@@ -382,14 +372,12 @@ deliverables:
                 - '{version}'
                 - --receipt-file
                 - '{build_receipt}'
-        install:
+        deploy:
           requires:
             tools:
               - adb
               - uv
-          parameters:
-            - adb_executable
-            - device
+          parameters: [adb_executable, device, artifacts]
           result-schema: ceratops-deployment-result.v1
           steps:
             - run:
@@ -401,14 +389,14 @@ deliverables:
                 - scripts/result_records.py
                 - android-deploy
                 - --adb-executable
-                - '{adb_executable}'
+                - "{{parameters.adb_executable}}"
                 - --device
-                - '{device}'
+                - "{{parameters.device}}"
                 - --package
                 - com.ceratopscode.astrotops
                 - --activity
                 - com.ceratopscode.astrotops/com.godot.game.GodotAppLauncher
                 - --accepted-artifacts
-                - '{artifacts}'
+                - "{{parameters.artifacts}}"
                 - --type
                 - android-apk
