@@ -1195,10 +1195,10 @@ func _test_board_ui() -> void:
 	var key := InputEventKey.new()
 	key.keycode = KEY_W
 	key.pressed = true
-	Input.parse_input_event(key)
+	Input.parse_input_event(key.duplicate())
 	_assert_equal("BOBO-UI/keyboard-cannot-pretend-to-be-board", main._movement_input(), Vector2.ZERO)
 	key.pressed = false
-	Input.parse_input_event(key)
+	Input.parse_input_event(key.duplicate())
 	main._return_to_menu(false)
 	main._update_overlay()
 	main._connect_board()
@@ -1245,6 +1245,12 @@ func _test_board_touch_controls() -> void:
 	# cannot show whether Android touches reach Godot's standard GUI controls.
 	var backend := BoardBackend.new()
 	var main: Variant = await _new_main(root, "board-touch-settings.cfg", backend)
+	# Real boards keep sending packets while the user operates the calibration UI.
+	var board_samples := Timer.new()
+	board_samples.wait_time = 0.05
+	board_samples.timeout.connect(backend.send_tilt.bind(Vector2.ZERO))
+	main.add_child(board_samples)
+	board_samples.start()
 	await _tap_control(main.board_sidebar.toggle_button)
 	_assert_true("BOBO-TOUCH/sidebar-opens", main.board_sidebar.panel.visible, {"expanded": main.board_sidebar.expanded, "window": root.size, "transform": root.get_final_transform()})
 	if not main.board_sidebar.panel.visible:
@@ -1288,6 +1294,9 @@ func _test_board_touch_controls() -> void:
 	backend.send_tilt(Vector2.ZERO)
 	await _tap_control(main.board_sidebar.test_button)
 	_assert_equal("BOBO-TOUCH/test-opens-without-mission", main.state, main.GameState.BOARD_TEST)
+	# A live board must stay ready even when a UI interaction exceeds the stale deadline.
+	await create_timer(1.1).timeout
+	_assert_true("BOBO-TOUCH/stream-stays-ready-during-ui", main.board_input.is_ready(), main.board_input.status)
 	await _tap_screen(main._board_hud_disconnect_rect().get_center())
 	_assert_equal("BOBO-TOUCH/disconnect-fires-once", backend.disconnects, 1)
 	_assert_equal("BOBO-TOUCH/disconnect-keeps-test-screen", main.state, main.GameState.BOARD_TEST)
