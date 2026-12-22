@@ -4,20 +4,28 @@ updates:
   target-branch: integ
   directory: /scripts
   schedule:
-    interval: weekly
+    interval: cron
+    cronjob: "0 6 * * *"
+    timezone: Asia/Jerusalem
 - package-ecosystem: github-actions
   target-branch: integ
   directory: /
   schedule:
-    interval: weekly
+    interval: cron
+    cronjob: "0 6 * * *"
+    timezone: Asia/Jerusalem
 - package-ecosystem: npm
   target-branch: integ
   directory: /scripts
   schedule:
-    interval: weekly
+    interval: cron
+    cronjob: "0 6 * * *"
+    timezone: Asia/Jerusalem
 - package-ecosystem: gradle
   target-branch: integ
   # The settings file includes both the board and Godot subprojects.
   directory: /addons/bobo_board/native
   schedule:
-    interval: weekly
+    interval: cron
+    cronjob: "0 6 * * *"
+    timezone: Asia/Jerusalem
